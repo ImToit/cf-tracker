@@ -2,18 +2,40 @@ name: Daily CurseForge Stats
 
 on:
   schedule:
-    - cron: '0 12 * * *'
+    - cron: '15 16 * * *'
+    - cron: '0 9 * * 6'
   workflow_dispatch:
 
+concurrency:
+  group: cf-tracker-scheduled-posts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
-  send-stats:
+  post-discord-update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Restore download history
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/download-history.json
+          key: cf-download-history-${{ github.run_id }}
+          restore-keys: cf-download-history-
       - run: pip install requests
-      - env:
+      - name: Send scheduled Discord message
+        env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: python check_downloads.py
+      - name: Save download history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/download-history.json
+          key: cf-download-history-${{ github.run_id }}
