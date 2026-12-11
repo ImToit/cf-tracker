@@ -16,7 +16,7 @@ use UTC.
 
 ## Report limits
 
-The report uses the public Shields.io downloads badge for project `1667007`.
+The report uses the public Shields.io downloads badge for project `1667007` (Toit PvP).
 The Discord embed includes the approximate project total, change since the
 previous report, 7- and 30-interval trends, average daily change, and weekly
 momentum when enough history is available. It estimates these from a rounded
