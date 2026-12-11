@@ -66,19 +66,154 @@ def fetch_total():
     return parse_badge_total(response.text)
 
 
-def post_to_discord(content):
-    response = requests.post(
-        WEBHOOK_URL,
-        json={"content": content, "allowed_mentions": {"parse": []}},
-        timeout=30,
-    )
-    response.raise_for_status()
-
-
 def format_change(value):
     if value < 0:
         return "counter decreased; baseline reset"
-    return f"+{value:,}"
+    if value == 0:
+        return "➖ No change"
+    return f"📈 +{value:,}"
+
+
+def build_daily_embed(total, history, today):
+    previous = history[-2] if len(history) > 1 else None
+    week_baseline = history[-8] if len(history) >= 8 else None
+    previous_week_baseline = history[-15] if len(history) >= 15 else None
+    month_baseline = history[-31] if len(history) >= 31 else None
+    today_label = datetime.fromisoformat(today).strftime("%A, %B %d, %Y")
+    fields = [
+        {
+            "name": "📦 Project total",
+            "value": f"**{total:,}** downloads",
+            "inline": True,
+        },
+        {
+            "name": "🕒 Since previous report",
+            "value": (
+                f"**{format_change(total - previous['total'])}**"
+                if previous
+                else "Collecting the first baseline"
+            ),
+            "inline": True,
+        },
+    ]
+
+    if week_baseline:
+        weekly_change = total - week_baseline["total"]
+        elapsed_days = max(
+            (
+                datetime.fromisoformat(today).date()
+                - datetime.fromisoformat(week_baseline["date"]).date()
+            ).days,
+            1,
+        )
+        fields.extend(
+            [
+                {
+                    "name": "📅 Last 7 report intervals",
+                    "value": f"**{format_change(weekly_change)}**",
+                    "inline": True,
+                },
+                {
+                    "name": "⚡ Average per day (7 intervals)",
+                    "value": f"**{weekly_change / elapsed_days:,.1f}** downloads/day",
+                    "inline": True,
+                },
+            ]
+        )
+        if previous_week_baseline:
+            previous_week_change = (
+                week_baseline["total"] - previous_week_baseline["total"]
+            )
+            momentum = weekly_change - previous_week_change
+            momentum_label = (
+                f"📈 +{momentum:,} vs prior interval"
+                if momentum > 0
+                else f"📉 {momentum:,} vs prior interval"
+                if momentum < 0
+                else "➖ Same as prior interval"
+            )
+            fields.append(
+                {
+                    "name": "🔄 Momentum vs previous 7 intervals",
+                    "value": momentum_label,
+                    "inline": True,
+                }
+            )
+        else:
+            fields.append(
+                {
+                    "name": "🔄 Momentum",
+                    "value": "Building a second week of history",
+                    "inline": True,
+                }
+            )
+    else:
+        fields.append(
+            {
+                "name": "📅 Weekly trend",
+                "value": "Building history; available after 8 daily reports",
+                "inline": False,
+            }
+        )
+
+    if month_baseline:
+        fields.append(
+            {
+                "name": "🗓️ Last 30 report intervals",
+                "value": f"**{format_change(total - month_baseline['total'])}**",
+                "inline": True,
+            }
+        )
+    else:
+        fields.append(
+            {
+                "name": "🗓️ Monthly trend",
+                "value": "Building history; available after 31 daily reports",
+                "inline": True,
+            }
+        )
+
+    return {
+        "title": "📊 CurseForge Download Report",
+        "description": f"**Project {PROJECT_ID}**  •  {today_label}",
+        "color": 0x5865F2,
+        "fields": fields,
+        "footer": {
+            "text": "Rounded Shields.io project total · estimates, not per-file counts"
+        },
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def build_release_embed():
+    return {
+        "title": "🚀 Saturday Release Reminder",
+        "description": "Time to release the new version of the pack!",
+        "color": 0xFEE75C,
+        "fields": [
+            {
+                "name": "Before publishing",
+                "value": "Check the version, changelog, and pack files.",
+                "inline": False,
+            }
+        ],
+        "footer": {"text": "CurseForge pack release"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def post_to_discord(content=None, embed=None):
+    payload = {"allowed_mentions": {"parse": []}}
+    if content:
+        payload["content"] = content
+    if embed:
+        payload["embeds"] = [embed]
+    response = requests.post(
+        WEBHOOK_URL,
+        json=payload,
+        timeout=30,
+    )
+    response.raise_for_status()
 
 
 def send_daily_report():
@@ -86,9 +221,6 @@ def send_daily_report():
     history = load_history()
     today = datetime.now(timezone.utc).date().isoformat()
     same_day = bool(history and history[-1]["date"] == today)
-    previous = history[-2] if same_day and len(history) > 1 else (
-        None if same_day else history[-1] if history else None
-    )
     snapshot = {"date": today, "total": total}
     if same_day:
         history[-1] = snapshot
@@ -96,36 +228,12 @@ def send_daily_report():
         history.append(snapshot)
     history = history[-90:]
 
-    lines = [
-        "**📊 Daily CurseForge download report**",
-        f"Project total (approx.): **{total:,}**",
-    ]
-    if previous:
-        lines.append(
-            f"Estimated downloads since last report: **{format_change(total - previous['total'])}**"
-        )
-    else:
-        lines.append("Daily trend: collecting the first baseline.")
-
-    weekly_baseline = history[-8] if len(history) >= 8 else None
-    if weekly_baseline:
-        lines.append(
-            f"Change over the last 7 report intervals: **{format_change(total - weekly_baseline['total'])}**"
-        )
-    else:
-        lines.append("7-day trend: building history.")
-
-    lines.append(
-        "_Estimates use Shields' rounded project-wide total; they are not per-file counts._"
-    )
-    post_to_discord("\n".join(lines))
+    post_to_discord(embed=build_daily_embed(total, history, today))
     save_history(history)
 
 
 def send_release_reminder():
-    post_to_discord(
-        "🗓️ Saturday reminder: it's time to release the new version of the pack!"
-    )
+    post_to_discord(embed=build_release_embed())
 
 
 def main():

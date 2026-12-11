@@ -17,7 +17,10 @@ use UTC.
 ## Report limits
 
 The report uses the public Shields.io downloads badge for project `1667007`.
-It estimates the change since the previous report and the last seven report
-intervals from a rounded cumulative total, so the numbers are project-wide
-estimates and not exact or per-file counts. GitHub Actions cache preserves the
-small history file between runs. The first report establishes the baseline.
+The Discord embed includes the approximate project total, change since the
+previous report, 7- and 30-interval trends, average daily change, and weekly
+momentum when enough history is available. It estimates these from a rounded
+cumulative total, so the numbers are project-wide estimates, not exact or
+per-file/version counts. GitHub Actions cache preserves the small history file
+between runs. The first report establishes the baseline; longer trends appear
+as history accumulates.
