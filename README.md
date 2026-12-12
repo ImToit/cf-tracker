@@ -11,8 +11,9 @@ repository secret named `DISCORD_WEBHOOK` containing the Discord channel webhook
 URL. No CurseForge API key or Discord bot is required.
 
 The GitHub Actions workflow posts the report every day at **16:15 UTC** and the
-release reminder every Saturday at **09:00 UTC**. GitHub Actions cron schedules
-use UTC.
+release reminder every Saturday at **09:07 UTC**. GitHub Actions cron schedules
+use UTC. The seven-minute offset avoids scheduling at the top of the hour, when
+GitHub says scheduled runs are more likely to be delayed or dropped.
 
 ## Report limits
 

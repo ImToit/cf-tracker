@@ -3,7 +3,7 @@ name: Daily CurseForge Stats
 on:
   schedule:
     - cron: '15 16 * * *'
-    - cron: '0 9 * * 6'
+    - cron: '7 9 * * 6'
   workflow_dispatch:
 
 concurrency:
